@@ -1,0 +1,23 @@
+{
+  "name": "realboard-chess",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Play friendly chess against the computer on a real board, watched by a webcam, with an animated grandmaster.",
+  "type": "module",
+  "scripts": {
+    "postinstall": "node scripts/copy-engine.mjs",
+    "dev": "vite --host",
+    "build": "vite build",
+    "preview": "vite preview --host",
+    "test": "node --test tests/*.test.js"
+  },
+  "license": "GPL-3.0-or-later",
+  "dependencies": {
+    "chess.js": "^1.4.0",
+    "stockfish": "^19.0.2",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.5"
+  }
+}

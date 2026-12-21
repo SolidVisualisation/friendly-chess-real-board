@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E♞%3C/text%3E%3C/svg%3E" />
+  <title>Friendly Chess with Master Elias</title>
+  <link rel="stylesheet" href="./src/style.css" />
+</head>
+<body>
+  <div id="app">
+    <section id="gm-panel">
+      <div id="gm-canvas"></div>
+      <div id="gm-name">Master Elias</div>
+      <div id="bubble" class="hidden"><p id="bubble-text"></p></div>
+    </section>
+
+    <section id="side">
+      <header id="topbar">
+        <h1>Friendly Chess</h1>
+        <div class="top-actions">
+          <button id="btn-voice" class="icon" title="Voice on/off">🔊</button>
+          <button id="btn-camera-toggle" class="icon" title="Show camera">📷</button>
+          <button id="btn-new" class="ghost">New game</button>
+        </div>
+      </header>
+
+      <div id="status" class="status">Welcome! Set up a game to begin.</div>
+      <div id="choices" class="choices hidden"></div>
+
+      <div id="board-wrap">
+        <div id="board"></div>
+        <div id="evalbar" title="Who is better"><div id="evalfill"></div></div>
+      </div>
+
+      <div class="row actions">
+        <button id="btn-done" class="hidden">I've moved your piece</button>
+        <button id="btn-resync" class="ghost" title="Tell the camera the real board matches the screen">Board matches screen</button>
+        <button id="btn-undo" class="ghost">Take back</button>
+      </div>
+
+      <div id="info" class="row">
+        <div><span class="label">Your level (estimate)</span> <span id="elo">–</span></div>
+        <div><span class="label">Balance</span> <span id="balance">even</span></div>
+      </div>
+
+      <ol id="moves"></ol>
+
+      <div id="camera-panel" class="hidden">
+        <div id="video-wrap">
+          <video id="video" autoplay playsinline muted></video>
+          <canvas id="overlay"></canvas>
+        </div>
+        <div class="row cam-row">
+          <select id="camera-select"></select>
+          <button id="btn-corners" class="ghost">Mark corners</button>
+          <button id="btn-rotate" class="ghost" title="Rotate the board mapping by 90°">Rotate ↻</button>
+        </div>
+        <div class="row cam-row">
+          <canvas id="warped" title="What the camera sees, straightened"></canvas>
+          <p class="hint" id="cam-hint">Point the camera down at the board so all four corners are visible.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <dialog id="setup">
+    <form method="dialog" id="setup-form">
+      <h2>A friendly game</h2>
+      <p class="muted">Play on your real board. The camera watches your moves, Master Elias replies, and you move his pieces for him.</p>
+      <label>Your name <input id="in-name" value="" placeholder="my friend" maxlength="24" /></label>
+      <label>You play
+        <select id="in-color"><option value="w">White (you start)</option><option value="b">Black</option></select>
+      </label>
+      <label>Your level
+        <select id="in-level">
+          <option value="700">Beginner</option>
+          <option value="1100" selected>Casual player</option>
+          <option value="1500">Club player</option>
+          <option value="1900">Strong club player</option>
+          <option value="2300">Expert</option>
+        </select>
+      </label>
+      <label>How to play
+        <select id="in-mode">
+          <option value="camera">Real board with webcam</option>
+          <option value="screen">On screen only (click to move)</option>
+        </select>
+      </label>
+      <menu><button id="btn-start" value="start" class="primary">Start</button></menu>
+    </form>
+  </dialog>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
