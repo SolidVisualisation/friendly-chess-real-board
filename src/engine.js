@@ -3,7 +3,13 @@
 const MATE_CP = 10000;
 
 export class Engine {
-  constructor(url = `${import.meta.env?.BASE_URL ?? '/'}engine/stockfish-19-lite-single.js`) {
+  constructor(url = `${import.meta.env?.BASE_URL ?? './'}engine/stockfish-19-lite-single.js`) {
+    // Where the page can't serve its own WASM (e.g. a sandboxed artifact), load the pure-JS build from a CDN.
+    const cdn = globalThis.STOCKFISH_CDN_URL;
+    if (cdn) {
+      const blob = new Blob([`importScripts(${JSON.stringify(cdn)});`], { type: 'text/javascript' });
+      url = URL.createObjectURL(blob);
+    }
     this.worker = new Worker(url);
     this.listeners = new Set();
     this.worker.onmessage = (e) => {
