@@ -6,7 +6,8 @@ const MODEL = 'onnx-community/Kokoro-82M-v1.0-ONNX';
 let tts = null;
 
 async function load() {
-  const webgpu = !!self.navigator?.gpu && !!(await self.navigator.gpu.requestAdapter().catch(() => null));
+  // q8 on WASM: a ~90 MB download that runs comfortably on laptops and iPads (WebGPU needs the 320 MB fp32 model).
+  const webgpu = false;
   const files = new Map();
   tts = await KokoroTTS.from_pretrained(MODEL, {
     dtype: webgpu ? 'fp32' : 'q8',

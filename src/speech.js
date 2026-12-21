@@ -106,6 +106,7 @@ export class Voice {
   }
 
   synth(text) {
+    if (this.naturalState !== 'ready') return Promise.reject(new Error('natural voice not ready'));
     const id = this.nextId++;
     return new Promise((resolve, reject) => {
       this.pending.set(id, { resolve, reject });

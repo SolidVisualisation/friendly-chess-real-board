@@ -11,23 +11,19 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 const BASE = (import.meta.env?.BASE_URL ?? './') + 'elias/';
 
 const MOODS = {
-  neutral:   { brow: 0, inner: 0, lid: -0.55, smile: 0.05, tilt: 0, jaw: 0 },
-  pleased:   { brow: 0.1, inner: 0, lid: -0.5, smile: 0.55, tilt: 0.04, jaw: 0 },
-  impressed: { brow: 0.6, inner: 0.2, lid: -0.85, smile: 0.25, tilt: -0.03, jaw: 0.15 },
-  smug:      { brow: 0.15, inner: -0.3, lid: -0.2, smile: 0.7, tilt: 0.07, jaw: 0, asym: 0.4 },
-  gleeful:   { brow: 0.4, inner: 0, lid: -0.3, smile: 1, tilt: 0.05, jaw: 0.2 },
-  worried:   { brow: 0.3, inner: 0.8, lid: -0.8, smile: -0.4, tilt: -0.05, jaw: 0 },
-  surprised: { brow: 1, inner: 0.2, lid: -1.0, smile: 0, tilt: 0, jaw: 0.5 },
-  shocked:   { brow: 1, inner: 0.5, lid: -1.05, smile: -0.3, tilt: -0.05, jaw: 0.6 },
-  grumpy:    { brow: -0.4, inner: -0.6, lid: -0.3, smile: -0.5, tilt: 0, jaw: 0 },
-  thinking:  { brow: 0.2, inner: 0.1, lid: -0.35, smile: 0, tilt: 0.06, jaw: 0, asym: 0.5 },
+  neutral:   { brow: 0, inner: 0, lid: -0.6, smile: 0.05, tilt: 0, jaw: 0 },
+  pleased:   { brow: 0.1, inner: 0, lid: -0.55, smile: 0.55, tilt: 0.04, jaw: 0 },
+  impressed: { brow: 0.6, inner: 0.2, lid: -0.95, smile: 0.25, tilt: -0.03, jaw: 0.15 },
+  smug:      { brow: 0.15, inner: -0.3, lid: -0.45, smile: 0.7, tilt: 0.07, jaw: 0, asym: 0.4 },
+  gleeful:   { brow: 0.4, inner: 0, lid: -0.5, smile: 1, tilt: 0.05, jaw: 0.2 },
+  worried:   { brow: 0.3, inner: 0.8, lid: -0.9, smile: -0.4, tilt: -0.05, jaw: 0 },
+  surprised: { brow: 1, inner: 0.2, lid: -1.05, smile: 0, tilt: 0, jaw: 0.5 },
+  shocked:   { brow: 1, inner: 0.5, lid: -1.1, smile: -0.3, tilt: -0.05, jaw: 0.6 },
+  grumpy:    { brow: -0.4, inner: -0.6, lid: -0.5, smile: -0.5, tilt: 0, jaw: 0 },
+  thinking:  { brow: 0.2, inner: 0.1, lid: -0.5, smile: 0, tilt: 0.06, jaw: 0, asym: 0.5 },
 };
 
 // Landmarks in the scan's texture space (u right, v up).
-const EYES = [
-  { inner: [0.454, 0.704], outer: [0.394, 0.700], sag: 0.012 },
-  { inner: [0.547, 0.704], outer: [0.608, 0.700], sag: 0.012 },
-];
 const LIP = { left: 0.446, right: 0.556, v: 0.535 };
 
 function rand(seed) {
@@ -35,23 +31,31 @@ function rand(seed) {
   return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
 }
 
-/** Is a texture coordinate inside the eye opening (almond between the lids)? */
-function inEye(u, v, e, grow = 0) {
+// The same landmarks in the scan's 3D space (x right, y up, z towards the viewer).
+const EYES3D = [
+  { inner: [-0.46, 1.752], outer: [-1.09, 1.672], sag: 0.1 },
+  { inner: [0.28, 1.735], outer: [0.876, 1.627], sag: 0.1 },
+];
+const LIPS3D = { left: [-0.473, 0.387], mid: [-0.089, 0.446], right: [0.327, 0.418] };
+
+/** Is a point on the front of the face inside an eye opening (almond between the lids)? */
+function inEye3D(x, y, z, e) {
+  if (z < 1.2) return false;
   const [ix, iy] = e.inner, [ox, oy] = e.outer;
-  const t = (u - ox) / (ix - ox);
-  if (t < -grow || t > 1 + grow) return false;
-  const tc = Math.min(1, Math.max(0, t));
-  const s = Math.sin(Math.PI * tc);
-  const base = oy + (iy - oy) * tc - e.sag * s;
-  const upper = base + 0.03 * Math.pow(s, 0.7) + grow * 0.01;
-  const lower = base - 0.006 * Math.pow(s, 0.8) - grow * 0.01;
-  return v < upper && v > lower;
+  const t = (x - ox) / (ix - ox);
+  if (t < 0 || t > 1) return false;
+  const sn = Math.sin(Math.PI * t);
+  const base = oy + (iy - oy) * t - e.sag * sn;
+  return y < base + 0.2 * Math.pow(sn, 0.7) && y > base - 0.035 * Math.pow(sn, 0.8);
 }
 
-function inLips(u, v) {
-  if (u < LIP.left || u > LIP.right) return false;
-  const t = (u - LIP.left) / (LIP.right - LIP.left);
-  return Math.abs(v - LIP.v) < 0.0045 * Math.pow(Math.sin(Math.PI * t), 0.6);
+function inLips3D(x, y, z) {
+  if (z < 1.6) return false;
+  const { left: L, mid: M, right: R } = LIPS3D;
+  if (x < L[0] || x > R[0]) return false;
+  const t = (x - L[0]) / (R[0] - L[0]);
+  const line = (1 - t) * (1 - t) * L[1] + 2 * t * (1 - t) * (2 * M[1] - (L[1] + R[1]) / 2) + t * t * R[1];
+  return Math.abs(y - line) < 0.02 * Math.pow(Math.sin(Math.PI * t), 0.6);
 }
 
 /** A strand texture for hair cards: many fine white/grey hairs with fading tips. */
@@ -61,13 +65,13 @@ function hairTexture(seed = 3) {
   c.width = 256; c.height = 1024;
   const g = c.getContext('2d');
   g.clearRect(0, 0, 256, 1024);
-  for (let i = 0; i < 520; i++) {
+  for (let i = 0; i < 1400; i++) {
     const x = r() * 256;
-    const len = 600 + r() * 424;
-    const shade = 200 + Math.floor(r() * 55);
-    const warm = Math.floor(r() * 12);
-    g.strokeStyle = `rgba(${shade},${shade - warm / 2},${shade - warm},${0.55 + r() * 0.45})`;
-    g.lineWidth = 0.8 + r() * 1.8;
+    const len = 500 + r() * 524;
+    const shade = 150 + Math.floor(r() * 100);
+    const warm = Math.floor(r() * 14);
+    g.strokeStyle = `rgba(${shade},${shade - warm / 2},${shade - warm},${0.3 + r() * 0.6})`;
+    g.lineWidth = 0.6 + r() * 1.3;
     g.beginPath();
     g.moveTo(x, 0);
     const wob = (r() - 0.5) * 30;
@@ -124,7 +128,8 @@ function irisTexture() {
 
 /** A ribbon (hair card) along a curve, oriented using a reference normal. */
 function card(curve, normal, width, segments = 10, taper = 0.55) {
-  const pos = [], uv = [], idx = [];
+  const pos = [], uv = [], idx = [], col = [];
+  const tint = 0.85 + Math.random() * 0.15;
   const pts = curve.getSpacedPoints(segments);
   for (let i = 0; i <= segments; i++) {
     const t = i / segments;
@@ -135,6 +140,8 @@ function card(curve, normal, width, segments = 10, taper = 0.55) {
     const p = pts[i];
     pos.push(p.x - side.x * w, p.y - side.y * w, p.z - side.z * w, p.x + side.x * w, p.y + side.y * w, p.z + side.z * w);
     uv.push(0, 1 - t, 1, 1 - t);
+    const shade = (0.55 + 0.45 * Math.min(1, t * 2.5)) * tint;   // darker near the roots, like real hair
+    col.push(shade, shade, shade * 0.98, shade, shade, shade * 0.98);
     if (i < segments) {
       const a = i * 2;
       idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
@@ -143,6 +150,7 @@ function card(curve, normal, width, segments = 10, taper = 0.55) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   g.setIndex(idx);
   g.computeVertexNormals();
   return g;
@@ -252,18 +260,18 @@ export class Grandmaster {
 
   buildHead(geo, map, normalMap) {
     // Cut the eye and mouth openings.
-    const uv = geo.attributes.uv;
+    const P = geo.attributes.position;
     const idx = geo.index.array;
     const keep = [];
     this.eyeRims = [[], []];
     this.lipRim = [];
     for (let i = 0; i < idx.length; i += 3) {
-      let cu = 0, cv = 0;
-      for (let k = 0; k < 3; k++) { cu += uv.getX(idx[i + k]); cv += uv.getY(idx[i + k]); }
-      cu /= 3; cv /= 3;
-      const e = EYES.findIndex((eye) => inEye(cu, cv, eye));
+      let cx = 0, cy = 0, cz = 0;
+      for (let k = 0; k < 3; k++) { cx += P.getX(idx[i + k]); cy += P.getY(idx[i + k]); cz += P.getZ(idx[i + k]); }
+      cx /= 3; cy /= 3; cz /= 3;
+      const e = EYES3D.findIndex((eye) => inEye3D(cx, cy, cz, eye));
       if (e >= 0) { this.eyeRims[e].push(idx[i], idx[i + 1], idx[i + 2]); continue; }
-      if (inLips(cu, cv)) { this.lipRim.push(idx[i], idx[i + 1], idx[i + 2]); continue; }
+      if (inLips3D(cx, cy, cz)) { this.lipRim.push(idx[i], idx[i + 1], idx[i + 2]); continue; }
       keep.push(idx[i], idx[i + 1], idx[i + 2]);
     }
     geo.setIndex(keep);
@@ -323,8 +331,8 @@ export class Grandmaster {
             float neck = -2.15 + 0.22 * abs(vObjPos.x);
             float robe = smoothstep(neck + 0.03, neck - 0.03, vObjPos.y);
             float trim = smoothstep(neck + 0.03, neck - 0.03, vObjPos.y) * smoothstep(neck - 0.33, neck - 0.27, vObjPos.y);
-            float folds = 0.75 + 0.25 * vnoise(vec2(vObjPos.x * 1.6, vObjPos.y * 0.35)) + 0.08 * vnoise(vObjPos.xy * 14.0);
-            vec3 cloth = vec3(0.11, 0.05, 0.16) * folds;
+            float folds = 0.6 + 0.45 * vnoise(vec2(vObjPos.x * 2.2, vObjPos.y * 0.3)) + 0.1 * vnoise(vObjPos.xy * 14.0);
+            vec3 cloth = vec3(0.07, 0.035, 0.11) * folds;
             c = mix(c, cloth, robe);
             c = mix(c, vec3(0.75, 0.55, 0.2) * (0.85 + 0.15 * vnoise(vObjPos.xy * 30.0)), trim);
             diffuseColor.rgb = c;
@@ -366,7 +374,7 @@ export class Grandmaster {
 
   buildEyes() {
     const irisTex = irisTexture();
-    const sclera = new THREE.MeshPhysicalMaterial({ color: 0xece6dc, roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.05 });
+    const sclera = new THREE.MeshPhysicalMaterial({ vertexColors: true, color: 0xf2ece4, roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.05 });
     const irisMat = new THREE.MeshPhysicalMaterial({ map: irisTex, roughness: 0.4, clearcoat: 1, clearcoatRoughness: 0.03 });
     const lidMat = new THREE.MeshPhysicalMaterial({ color: this.skinColor, roughness: 0.6, sheen: 0.3, sheenColor: new THREE.Color(0xffb8a0) });
     const lashMat = new THREE.MeshStandardMaterial({ color: 0x8a7f78, roughness: 0.8 });
@@ -383,14 +391,22 @@ export class Grandmaster {
       this.head.add(socket);
       const eye = new THREE.Group();
       socket.add(eye);
-      eye.add(new THREE.Mesh(new THREE.SphereGeometry(R, 48, 32), sclera));
+      const ball = new THREE.SphereGeometry(R, 48, 32);
+      const bp = ball.attributes.position, bc = [];
+      for (let i = 0; i < bp.count; i++) {
+        const front = Math.max(0, bp.getZ(i) / R);           // shade the sides of the eyeball, as the lids do
+        const k = 0.45 + 0.55 * Math.pow(front, 0.6);
+        bc.push(k, k * 0.96, k * 0.94);
+      }
+      ball.setAttribute('color', new THREE.Float32BufferAttribute(bc, 3));
+      eye.add(new THREE.Mesh(ball, sclera));
       // iris as a slightly domed cap on the front of the eyeball
-      const irisGeo = new THREE.SphereGeometry(R * 1.003, 48, 16, 0, Math.PI * 2, 0, 0.62);
+      const irisGeo = new THREE.SphereGeometry(R * 1.003, 48, 16, 0, Math.PI * 2, 0, 0.52);
       irisGeo.rotateX(Math.PI / 2);
       const iris = new THREE.Mesh(irisGeo, irisMat);
       // map the cap's UVs to a disc
       const pos = irisGeo.attributes.position, uvs = irisGeo.attributes.uv;
-      const rad = Math.sin(0.62) * R;
+      const rad = Math.sin(0.52) * R;
       for (let i = 0; i < pos.count; i++) uvs.setXY(i, 0.5 + pos.getX(i) / (2 * rad), 0.5 + pos.getY(i) / (2 * rad));
       eye.add(iris);
       this.eyes.push(eye);
@@ -411,7 +427,7 @@ export class Grandmaster {
     const f = this.lipRim.length ? this.openingFrame(this.lipRim) : null;
     if (!f) return;
     this.mouthFrame = f;
-    const cavity = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), new THREE.MeshStandardMaterial({ color: 0x1a0606, roughness: 1 }));
+    const cavity = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), new THREE.MeshStandardMaterial({ color: 0x3a1210, roughness: 1 }));
     cavity.scale.set(f.w * 0.5, f.w * 0.3, f.w * 0.25);
     cavity.position.copy(f.c).addScaledVector(f.n, -f.w * 0.22);
     this.head.add(cavity);
@@ -429,11 +445,11 @@ export class Grandmaster {
     const P = geo.attributes.position, N = geo.attributes.normal, UV = geo.attributes.uv;
     const tex = hairTexture(3);
     const mat = new THREE.MeshPhysicalMaterial({
-      map: tex, alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.5, sheen: 0.6,
-      sheenColor: new THREE.Color(0xffffff), color: 0xf4f0ea, alphaToCoverage: true,
+      map: tex, alphaTest: 0.25, side: THREE.DoubleSide, roughness: 0.45, sheen: 0.3,
+      sheenColor: new THREE.Color(0xfff6ea), color: 0xe8e3dc, alphaToCoverage: true, vertexColors: true,
     });
     const matShadow = mat.clone();
-    matShadow.color = new THREE.Color(0xc8c2b8);
+    matShadow.color = new THREE.Color(0xd2ccc2);
     // Front-most surface of the head per height, to keep the beard on top of the chin and chest.
     const front = new Map();
     for (let i = 0; i < P.count; i++) {
@@ -458,13 +474,13 @@ export class Grandmaster {
     // Beard
     const beardMask = (u, v) => {
       const du = Math.abs(u - 0.5);
-      if (du > 0.19) return false;
+      if (du > 0.2) return false;
       const top = 0.515 + 0.11 * Math.pow(du / 0.19, 2);
       if (v > top || v < 0.37) return false;
-      const m = ((u - 0.5) / 0.075) ** 2 + ((v - LIP.v) / 0.025) ** 2;
+      const m = ((u - 0.5) / 0.07) ** 2 + ((v - LIP.v) / 0.016) ** 2;
       return m > 1;
     };
-    for (const root of roots(beardMask, 520)) {
+    for (const root of roots(beardMask, 2000)) {
       const { p, n } = root;
       const centre = 1 - Math.min(1, Math.abs(p.x) / 2.4);
       const L = 2.2 + 3.6 * centre * centre + r() * 0.8;
@@ -480,10 +496,10 @@ export class Grandmaster {
         pts.push(q);
       }
       const curve = new THREE.CatmullRomCurve3(pts);
-      layers[r() < 0.7 ? 0 : 1].push(card(curve, n.clone().lerp(new THREE.Vector3(0, 0, 1), 0.5).normalize(), 0.42 + r() * 0.3, 12, 0.6));
+      layers[r() < 0.7 ? 0 : 1].push(card(curve, n.clone().lerp(new THREE.Vector3(0, 0, 1), 0.5).normalize(), 0.14 + r() * 0.16, 12, 0.6));
     }
     // Moustache: from under the nose, drooping past the mouth corners
-    for (const root of roots((u, v) => Math.abs(u - 0.5) < 0.065 && v > LIP.v + 0.012 && v < LIP.v + 0.04, 120)) {
+    for (const root of roots((u, v) => Math.abs(u - 0.5) < 0.065 && v > LIP.v + 0.012 && v < LIP.v + 0.04, 450)) {
       const { p, n } = root;
       const sx = Math.sign(p.x || (r() - 0.5));
       const L = 1.1 + r() * 0.8;
@@ -498,35 +514,35 @@ export class Grandmaster {
         q.z = Math.max(q.z, frontZ(q.y) + 0.1);
         pts.push(q);
       }
-      layers[0].push(card(new THREE.CatmullRomCurve3(pts), n, 0.3 + r() * 0.15, 8, 0.7));
+      layers[0].push(card(new THREE.CatmullRomCurve3(pts), n, 0.13 + r() * 0.1, 8, 0.7));
     }
     // Eyebrows: bushy, long at the outer ends
     this.browCards = [[], []];
-    for (const root of roots((u, v) => Math.abs(v - 0.752) < 0.012 && ((u > 0.385 && u < 0.468) || (u > 0.532 && u < 0.615)), 160)) {
+    for (const root of roots((u, v) => Math.abs(v - 0.752) < 0.012 && ((u > 0.385 && u < 0.468) || (u > 0.532 && u < 0.615)), 420)) {
       const { p, n, u } = root;
       const sx = u < 0.5 ? -1 : 1;
       const outer = sx < 0 ? (0.468 - u) / 0.083 : (u - 0.532) / 0.083;
-      const L = 0.32 + 0.45 * outer * outer + r() * 0.1;
+      const L = 0.22 + 0.4 * outer * outer + r() * 0.1;
       const pts = [p.clone().addScaledVector(n, -0.02)];
       for (let s = 1; s <= 4; s++) {
         const t = s / 4;
         pts.push(p.clone().addScaledVector(n, 0.08 * Math.sin(t * Math.PI) + 0.03)
           .add(new THREE.Vector3(sx * L * t * 0.9, 0.06 * t - outer * outer * 0.25 * t * t, 0)));
       }
-      const g = card(new THREE.CatmullRomCurve3(pts), n, 0.12 + r() * 0.06, 5, 0.5);
+      const g = card(new THREE.CatmullRomCurve3(pts), n, 0.05 + r() * 0.04, 5, 0.5);
       this.browCards[sx < 0 ? 0 : 1].push(g);
     }
     // Side and back hair: a white fringe around the bald crown
-    for (const root of roots((u, v) => v > 0.6 && v < 0.78 && (u < 0.3 || u > 0.7), 420)) {
+    for (const root of roots((u, v) => v > 0.6 && v < 0.76 && (u < 0.2 || u > 0.8), 1100)) {
       const { p, n } = root;
-      const L = 1.4 + r() * 1.4;
+      const L = 1.0 + r() * 1.3;
       const pts = [p.clone().addScaledVector(n, -0.03)];
       for (let s = 1; s <= 5; s++) {
         const t = s / 5;
-        pts.push(p.clone().addScaledVector(n, 0.35 * Math.sin(t * Math.PI * 0.8) + 0.05).addScaledVector(down, L * t)
+        pts.push(p.clone().addScaledVector(n, 0.22 * Math.sin(t * Math.PI * 0.8) + 0.04).addScaledVector(down, L * t)
           .add(new THREE.Vector3(Math.sin(t * 4 + p.z) * 0.08, 0, -0.15 * t)));
       }
-      layers[r() < 0.6 ? 0 : 1].push(card(new THREE.CatmullRomCurve3(pts), n, 0.45 + r() * 0.3, 8, 0.6));
+      layers[r() < 0.6 ? 0 : 1].push(card(new THREE.CatmullRomCurve3(pts), n, 0.16 + r() * 0.14, 8, 0.6));
     }
     this.head.add(new THREE.Mesh(mergeGeometries(layers[0]), mat));
     this.head.add(new THREE.Mesh(mergeGeometries(layers[1]), matShadow));
@@ -564,7 +580,7 @@ export class Grandmaster {
       g.add(bridge);
       for (const [rim, sx] of [[a, -1], [b, 1]]) {
         const start = rim.pos.clone().add(new THREE.Vector3(sx * rim.radius, 0.05, 0));
-        const end = new THREE.Vector3(sx * 3.05, rim.pos.y + 0.1, rim.pos.z - 3.2);
+        const end = new THREE.Vector3(sx * 1.72, rim.pos.y + 0.12, rim.pos.z - 2.3);
         g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(start, end), 4, 0.02, 6), gold));
       }
     }
@@ -577,9 +593,9 @@ export class Grandmaster {
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     // Frame from the top of the head to the chest; pull back on narrow panels.
-    const dist = 26 / Math.min(1, Math.max(0.55, w / h * 1.05));
-    this.camera.position.set(0, 0.9, dist);
-    this.camera.lookAt(0, -0.2, 0);
+    const dist = 21 / Math.min(1, Math.max(0.55, w / h * 1.05));
+    this.camera.position.set(0, 1.2, dist);
+    this.camera.lookAt(0, 0.1, 0);
     this.camera.updateProjectionMatrix();
   }
 

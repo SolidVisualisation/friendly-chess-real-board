@@ -37,8 +37,8 @@ Fallbacks when the camera is unsure:
 | Engine | `src/engine.js` | Stockfish 19 "lite", single-threaded WASM in a Web Worker (~1.8 MB, no special headers needed). |
 | Adaptive strength | `src/engine.js` | Your accuracy (centipawn loss per move) gives a running strength estimate. Elias looks at his 8 best moves; when he is ahead he picks the one that keeps the game closest to slightly-better-for-him, but he never gives away more per move than your level allows, so he eases off gradually rather than blundering. When behind, he plays his best. |
 | Commentary | `src/comments.js`, `src/commentator.js` | ~150 lines in categories (good move, blunder, captures, checks, pressure, comebacks, openings, waiting, wrong piece placement, endings). No repeats until a category runs out. |
-| Grandmaster | `src/grandmaster.js` | An original character built from Three.js shapes: bald head, white side hair, bushy brows, round gold spectacles, long strand beard and robe. He blinks, sways, glances at the board when thinking, lip-syncs while speaking, and has moods (pleased, smug, gleeful, impressed, worried, surprised, grumpy, thinking). |
-| Voice | `src/speech.js` | Browser speech synthesis, preferring a deep English voice. |
+| Grandmaster | `src/grandmaster.js` | Built on a photo-scanned head (Lee Perry-Smith by Infinite-Realities, CC BY 3.0, see `public/elias/CREDITS.txt`), turned into an original old master: eye and mouth openings cut into the scan with real eyeballs, lids and teeth behind them, aged skin, hair-card beard, moustache, brows and side hair, gold spectacles and a robe. Jaw, smile and brows are animated in the vertex shader; he blinks, follows you with his eyes and has moods. The older stylised version is kept in `src/grandmaster-procedural.js`. |
+| Voice | `src/speech.js`, `src/tts-worker.js` | Natural voice: the Kokoro 82M neural TTS model running on the device in a Web Worker (about 90 MB, downloaded from Hugging Face the first time, then cached). The mouth follows the real loudness of the audio. Fallback: the best built-in system voice. |
 | 2D board | `src/board2d.js`, `src/pieces.js` | SVG board with original piece drawings. |
 
 ## Tips for good detection
@@ -51,6 +51,10 @@ Fallbacks when the camera is unsure:
 
 - Reading an arbitrary position from scratch (the game starts from the initial position, and moves are tracked from there).
 - Watching the player's face.
+
+## Hosting
+
+Pushing to `main` runs `.github/workflows/pages.yml`, which tests, builds and deploys to GitHub Pages (turn Pages on in the repository settings with source "GitHub Actions").
 
 ## Licence
 
