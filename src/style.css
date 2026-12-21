@@ -123,3 +123,6 @@ dialog menu { display: flex; justify-content: flex-end; padding: 0; margin: 1.2e
   #side { overflow: visible; }
   #board { max-width: 100%; }
 }
+
+#gm-credit { position: absolute; right: 10px; bottom: 6px; font-size: 10px; color: #ffffff55; }
+#voice-status { padding: 0 0.2em; }

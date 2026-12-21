@@ -5,7 +5,7 @@ import { BoardVision } from './vision.js';
 import { detectMove, normaliseDiffs, checkExpectedMove } from './movedetect.js';
 import { Engine, StrengthModel, pickAdaptiveMove } from './engine.js';
 import { Commentator } from './commentator.js';
-import { Voice } from './speech.js';
+import { Voice, NATURAL_VOICES } from './speech.js';
 import { Grandmaster } from './grandmaster.js';
 import { describeMove, moveInstructions } from './chessutil.js';
 
@@ -38,6 +38,12 @@ class App {
     this.voice.onSpeakStart = (text) => { this.showBubble(text); this.gm.startTalking(); };
     this.voice.onSpeakEnd = () => this.gm.stopTalking();
     this.voice.onBoundary = () => this.gm.pulse();
+    this.gm.levelSource = () => (this.voice.hasLevel ? this.voice.level : null);
+    this.voice.onStatus = (st) => this.onVoiceStatus(st);
+    $('in-voice').innerHTML = [
+      ...NATURAL_VOICES.map((v) => `<option value="natural:${v.id}">Natural: ${v.label}</option>`),
+      '<option value="system">Built-in system voice</option>',
+    ].join('');
 
     this.board.addEventListener('move', (e) => this.onBoardClickMove(e.detail));
     this.vision.addEventListener('settled', (e) => this.onSettled(e.detail));
@@ -77,7 +83,26 @@ class App {
   }
 
   // ---------- Setup ----------
+  onVoiceStatus(st) {
+    const el = $('voice-status');
+    if (st.state === 'loading') {
+      const mb = (n) => (n / 1048576).toFixed(0);
+      el.textContent = st.total ? `Loading Elias's natural voice… ${mb(st.loaded)} of ${mb(st.total)} MB (only the first time)` : "Loading Elias's natural voice…";
+      el.classList.remove('hidden');
+    } else if (st.state === 'ready') {
+      el.textContent = 'Natural voice ready.';
+      setTimeout(() => el.classList.add('hidden'), 2500);
+    } else if (st.state === 'failed') {
+      el.textContent = `The natural voice could not load here (${st.message}). Using the built-in voice.`;
+      el.classList.remove('hidden');
+    }
+  }
+
   async startFromSetup() {
+    this.voice.unlock();
+    const vsel = $('in-voice').value;
+    if (vsel === 'system') this.voice.setEngine('system');
+    else this.voice.setEngine('natural', vsel.split(':')[1]);
     const name = $('in-name').value.trim();
     this.commentator = new Commentator({ playerName: name || 'my friend' });
     this.playerColor = $('in-color').value;

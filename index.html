@@ -13,6 +13,7 @@
     <section id="gm-panel">
       <div id="gm-canvas"></div>
       <div id="gm-name">Master Elias</div>
+      <div id="gm-credit">Head scan: Lee Perry-Smith by Infinite-Realities, CC BY 3.0</div>
       <div id="bubble" class="hidden"><p id="bubble-text"></p></div>
     </section>
 
@@ -28,6 +29,7 @@
 
       <div id="status" class="status">Welcome! Set up a game to begin.</div>
       <div id="choices" class="choices hidden"></div>
+      <div id="voice-status" class="hint hidden"></div>
 
       <div id="board-wrap">
         <div id="board"></div>
@@ -81,6 +83,9 @@
           <option value="1900">Strong club player</option>
           <option value="2300">Expert</option>
         </select>
+      </label>
+      <label>Elias's voice
+        <select id="in-voice"></select>
       </label>
       <label>How to play
         <select id="in-mode">
