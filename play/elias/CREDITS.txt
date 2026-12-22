@@ -1,5 +1,0 @@
-Head scan: "Lee Perry-Smith" head by Infinite-Realities (https://ir-ltd.net),
-licensed under Creative Commons Attribution 3.0 (CC BY 3.0),
-distributed via the McGuire Computer Graphics Archive (https://casual-effects.com/data/)
-and the three.js examples. Modified in this app: eye and mouth openings cut, aged colouring,
-added eyes, eyelids, hair, beard, glasses and robe, and procedural facial animation.
